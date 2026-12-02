@@ -297,6 +297,29 @@ declare global {
         token?: string
         error?: string
       }>
+      detectAiCliProviders: () => Promise<
+        Array<{
+          id: string
+          name: string
+          binary: string
+          description: string
+          installed: boolean
+          binaryPath: string | null
+        }>
+      >
+      listAiCliModels: (
+        providerId: 'claude' | 'codex' | 'agy' | 'gemini' | 'opencode' | 'cursor-agent'
+      ) => Promise<Array<{ id: string; label: string }>>
+      runAiCliAgent: (payload: {
+        providerId: 'claude' | 'codex' | 'agy' | 'gemini' | 'opencode' | 'cursor-agent'
+        prompt: string
+        model?: string
+        reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+      }) => Promise<{
+        ok: boolean
+        text?: string
+        error?: string
+      }>
       callRedmineApi: (payload: {
         url: string
         method?: string

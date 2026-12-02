@@ -22,6 +22,7 @@ import { googleAuthService } from './googleAuthService'
 import { redmineService } from './redmineService'
 import { notificationService } from './notificationService'
 import { dbSchemaService } from './dbSchemaService'
+import { aiProviderService, AiCliProviderId } from './aiProviderService'
 import { extractDBeaverProjectFile, decryptDBeaverCredentialsNode } from './dbpExtractor'
 
 function testSshConnection(input: {
@@ -974,6 +975,22 @@ app.whenReady().then(() => {
 
   ipcMain.handle('ai:google-sign-in', () => googleAuthService.signIn())
   ipcMain.handle('ai:google-refresh-token', (_, refreshToken: string) => googleAuthService.refreshToken(refreshToken))
+  ipcMain.handle('ai:detect-cli-providers', () => aiProviderService.detectLocalCliProviders())
+  ipcMain.handle('ai:list-cli-models', (_, providerId: AiCliProviderId) =>
+    aiProviderService.listCliModels(providerId)
+  )
+  ipcMain.handle(
+    'ai:run-cli-agent',
+    (
+      _,
+      payload: {
+        providerId: AiCliProviderId
+        prompt: string
+        model?: string
+        reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+      }
+    ) => aiProviderService.runCliAgent(payload)
+  )
 
   ipcMain.handle(
     'redmine:request',

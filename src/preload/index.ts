@@ -364,6 +364,14 @@ const api = {
     token?: string
     error?: string
   }> => ipcRenderer.invoke('ai:google-refresh-token', refreshToken),
+  detectAiCliProviders: (): Promise<any[]> => ipcRenderer.invoke('ai:detect-cli-providers'),
+  listAiCliModels: (providerId: string): Promise<Array<{ id: string; label: string }>> =>
+    ipcRenderer.invoke('ai:list-cli-models', providerId),
+  runAiCliAgent: (payload: unknown): Promise<{
+    ok: boolean
+    text?: string
+    error?: string
+  }> => ipcRenderer.invoke('ai:run-cli-agent', JSON.parse(JSON.stringify(payload || {}))),
   callRedmineApi: (payload: {
     url: string
     method?: string

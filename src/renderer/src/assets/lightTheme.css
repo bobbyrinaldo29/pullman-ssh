@@ -955,3 +955,17 @@ html.theme-light input[type='checkbox'].bg-\[\#1a212e\] {
   background-color: #ffffff !important;
   border-color: #cbd5e1 !important;
 }
+
+/* 13.16 AI Provider Settings & Model Switcher */
+html.theme-light .bg-\[\#181B22\],
+html.theme-light .bg-\[\#181b22\],
+html.theme-light .bg-\[\#161920\] {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.theme-light .hover\:bg-\[\#2A303D\]:hover {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
