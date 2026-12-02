@@ -270,7 +270,7 @@ onUnmounted(() => {
           <button type="button" title="Refresh" class="hover:text-white transition-colors" @click="loadGroups">
             <RotateCw class="w-3.5 h-3.5" />
           </button>
-          <button type="button" title="Collapse Sidebar" class="hover:text-white transition-colors" @click="isCollapsed = true">
+          <button type="button" title="Collapse Sidebar (⌘B / Ctrl+B)" class="hover:text-white transition-colors" @click="isCollapsed = true">
             <ChevronsLeft class="w-3.5 h-3.5" />
           </button>
         </div>

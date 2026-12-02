@@ -116,7 +116,7 @@ function handleClose(): void {
       <button
         v-if="props.isSidebarCollapsed"
         type="button"
-        title="Show Sidebar"
+        title="Show Sidebar (⌘B / Ctrl+B)"
         class="app-no-drag flex items-center justify-center p-1.5 rounded text-[#9CA5B8] hover:text-white hover:bg-[#2C3345] transition-colors mr-0.5"
         @click="emit('toggle-sidebar')"
       >

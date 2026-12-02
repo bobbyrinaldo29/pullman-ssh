@@ -135,6 +135,25 @@ async function handleConnectionsImported(): Promise<void> {
 
 let cleanupNotificationListener: (() => void) | null = null
 
+function handleGlobalKeyDown(e: KeyboardEvent): void {
+  const isMod = e.metaKey || e.ctrlKey
+  if (!isMod || e.altKey || e.shiftKey) return
+  if (e.code !== 'KeyB' && e.key.toLowerCase() !== 'b') return
+
+  const isMac = window.api?.platform === 'darwin'
+  const target = e.target as HTMLElement | null
+  // Keep Ctrl+B working inside SSH terminal on macOS (e.g. tmux prefix / readline)
+  if (target?.closest('.xterm') && isMac && e.ctrlKey && !e.metaKey) {
+    return
+  }
+
+  if (currentView.value === 'settings') return
+
+  e.preventDefault()
+  e.stopPropagation()
+  isSidebarCollapsed.value = !isSidebarCollapsed.value
+}
+
 function openRedmineIssueFromNotification(
   issueId?: number,
   fallback?: { subject?: string; projectName?: string }
@@ -168,6 +187,7 @@ function handleRedirectToRedmineLogin(): void {
 onMounted(() => {
   loadConnectionsFromDb()
   loadGroupsFromDb()
+  window.addEventListener('keydown', handleGlobalKeyDown, { capture: true })
 
   if (window.api?.onNotificationClick) {
     cleanupNotificationListener = window.api.onNotificationClick((payload) => {
@@ -179,6 +199,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', handleGlobalKeyDown, { capture: true })
   if (cleanupNotificationListener) {
     cleanupNotificationListener()
     cleanupNotificationListener = null
