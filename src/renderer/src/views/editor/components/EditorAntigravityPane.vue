@@ -10,10 +10,6 @@ import {
   ArrowRightToLine,
   RotateCw,
   Bot,
-  Zap,
-  Bug,
-  BookOpen,
-  FlaskConical,
   Settings,
   Gauge,
   Terminal

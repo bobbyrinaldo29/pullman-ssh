@@ -87,7 +87,7 @@ const KEY_TAB_SIZE = 'app_editor_tab_size'
 const KEY_FONT_LIGATURES = 'app_editor_font_ligatures'
 const KEY_MINIMAP = 'app_editor_minimap'
 const KEY_LINE_NUMBERS = 'app_editor_line_numbers'
-const KEY_WORD_WRAP = 'app_editor_word_wrap'
+const KEY_WORD_WRAP = 'app_editor_word_wrap_v2'
 const KEY_FORMAT_ON_SAVE = 'app_editor_format_on_save'
 const KEY_EXTERNAL_EDITOR_TYPE = 'app_editor_external_type'
 const KEY_CUSTOM_EDITOR_PATH = 'app_editor_custom_path'
@@ -115,7 +115,7 @@ const tabSize = ref<number>(getStored(KEY_TAB_SIZE, 4))
 const fontLigatures = ref<boolean>(getStored(KEY_FONT_LIGATURES, true))
 const minimap = ref<boolean>(getStored(KEY_MINIMAP, true))
 const lineNumbers = ref<boolean>(getStored(KEY_LINE_NUMBERS, true))
-const wordWrap = ref<boolean>(getStored(KEY_WORD_WRAP, true))
+const wordWrap = ref<boolean>(getStored(KEY_WORD_WRAP, false))
 const formatOnSave = ref<boolean>(getStored(KEY_FORMAT_ON_SAVE, false))
 
 // External Editor Preferences

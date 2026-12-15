@@ -12,6 +12,7 @@ import {
 import type { HostItem } from '../../../types/connection'
 import type { DbTargetConfig } from '../types'
 import DatabaseSelectDropdown from './DatabaseSelectDropdown.vue'
+import HostSelectDropdown from './HostSelectDropdown.vue'
 
 const props = defineProps<{
   hosts: HostItem[]
@@ -100,20 +101,12 @@ const emit = defineEmits<{
               <Server class="w-3 h-3 text-slate-500 shrink-0" />
               <span>Host / Server</span>
             </label>
-            <select
-              :value="props.sourceConfig.hostId ?? ''"
+            <HostSelectDropdown
+              :model-value="props.sourceConfig.hostId"
+              :hosts="props.hosts"
               :disabled="props.isComparing"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-[#0F131C] border border-[#273245] text-slate-200 text-xs focus:border-blue-500 focus:outline-none cursor-pointer truncate"
-              @change="(e) => {
-                const val = (e.target as HTMLSelectElement).value
-                emit('select-source-host', val === '' ? null : Number(val))
-              }"
-            >
-              <option value="">Direct / Localhost (127.0.0.1)</option>
-              <option v-for="h in props.hosts" :key="h.id" :value="h.id">
-                {{ h.name }} ({{ h.ip }})
-              </option>
-            </select>
+              @update:model-value="(val) => emit('select-source-host', val)"
+            />
           </div>
 
           <!-- Database Selector -->
@@ -245,20 +238,12 @@ const emit = defineEmits<{
               <Server class="w-3 h-3 text-slate-500 shrink-0" />
               <span>Host / Server</span>
             </label>
-            <select
-              :value="props.targetConfig.hostId ?? ''"
+            <HostSelectDropdown
+              :model-value="props.targetConfig.hostId"
+              :hosts="props.hosts"
               :disabled="props.isComparing"
-              class="w-full px-2.5 py-1.5 rounded-lg bg-[#0F131C] border border-[#273245] text-slate-200 text-xs focus:border-blue-500 focus:outline-none cursor-pointer truncate"
-              @change="(e) => {
-                const val = (e.target as HTMLSelectElement).value
-                emit('select-target-host', val === '' ? null : Number(val))
-              }"
-            >
-              <option value="">Direct / Localhost (127.0.0.1)</option>
-              <option v-for="h in props.hosts" :key="h.id" :value="h.id">
-                {{ h.name }} ({{ h.ip }})
-              </option>
-            </select>
+              @update:model-value="(val) => emit('select-target-host', val)"
+            />
           </div>
 
           <!-- Database Selector -->
