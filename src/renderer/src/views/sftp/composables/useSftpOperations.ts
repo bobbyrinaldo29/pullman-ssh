@@ -368,6 +368,14 @@ export function useSftpOperations() {
   }
 
   // Upload & Download
+  function startTransferProgress(transferRecord: TransferItem): ReturnType<typeof setInterval> {
+    return setInterval(() => {
+      if (transferRecord.status === 'transferring' && transferRecord.progress < 90) {
+        transferRecord.progress = Math.min(90, transferRecord.progress + Math.max(1, (90 - transferRecord.progress) * 0.08))
+      }
+    }, 250)
+  }
+
   async function uploadFile(localItem: any, asSudo = false): Promise<void> {
     const currentTab = activeTab.value
     if (!currentTab || !currentTab.isConnected || !localItem) return
@@ -384,6 +392,7 @@ export function useSftpOperations() {
       target: targetRemote,
       size: localItem.size || 0,
       status: 'transferring',
+      progress: 0,
       time: new Date().toLocaleTimeString()
     })
     currentTab.transfers.unshift(transferRecord)
@@ -394,9 +403,11 @@ export function useSftpOperations() {
       addTabLog(currentTab, 'status', `Starting upload of "${localItem.name}" to "${targetRemote}"`)
     }
 
+    const progressTimer = startTransferProgress(transferRecord)
     try {
       if (window.api?.sftpUpload) {
         await window.api.sftpUpload(localItem.path, targetRemote, currentTab.sessionId, asSudo)
+        transferRecord.progress = 100
         transferRecord.status = 'completed'
         activeTabQueue.value = 'successful'
         addTabLog(
@@ -434,6 +445,8 @@ export function useSftpOperations() {
       } catch {
         // ignore
       }
+    } finally {
+      clearInterval(progressTimer)
     }
   }
 
@@ -452,6 +465,7 @@ export function useSftpOperations() {
       target: targetLocal,
       size: remoteItem.size || 0,
       status: 'transferring',
+      progress: 0,
       time: new Date().toLocaleTimeString()
     })
     currentTab.transfers.unshift(transferRecord)
@@ -462,9 +476,11 @@ export function useSftpOperations() {
       addTabLog(currentTab, 'status', `Starting download of "${remoteItem.name}" to "${targetLocal}"`)
     }
 
+    const progressTimer = startTransferProgress(transferRecord)
     try {
       if (window.api?.sftpDownload) {
         await window.api.sftpDownload(remoteItem.path, targetLocal, currentTab.sessionId, asSudo)
+        transferRecord.progress = 100
         transferRecord.status = 'completed'
         activeTabQueue.value = 'successful'
         addTabLog(
@@ -502,6 +518,8 @@ export function useSftpOperations() {
       } catch {
         // ignore
       }
+    } finally {
+      clearInterval(progressTimer)
     }
   }
 

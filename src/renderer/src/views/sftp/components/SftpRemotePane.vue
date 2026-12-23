@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref, type Component } from 'vue'
 import {
   Server,
   FolderUp,
@@ -9,17 +10,50 @@ import {
   FileArchive,
   FileImage,
   File,
-  RefreshCw
+  RefreshCw,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-vue-next'
 import { SftpFileItem, SftpTab } from '../types'
 
-defineProps<{
+const props = defineProps<{
   items: SftpFileItem[]
   currentPath: string
   selectedFile: SftpFileItem | null
   activeTab: SftpTab
   colWidths: { name: number; size: number; permissions: number; author: number; date: number }
 }>()
+
+const sortKey = ref<'name' | 'size' | 'permissions' | 'author' | 'modifyTime'>('name')
+const sortDirection = ref<'asc' | 'desc'>('asc')
+
+function toggleSort(key: typeof sortKey.value): void {
+  if (sortKey.value === key) {
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortKey.value = key
+    sortDirection.value = 'asc'
+  }
+}
+
+const sortedItems = computed(() => {
+  const direction = sortDirection.value === 'asc' ? 1 : -1
+  return [...props.items].sort((a, b) => {
+    if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1
+    const getValue = (item: SftpFileItem): string | number => {
+      if (sortKey.value === 'name') return item.name.toLowerCase()
+      if (sortKey.value === 'size') return item.size
+      if (sortKey.value === 'modifyTime') return item.modifyTime
+      if (sortKey.value === 'permissions') return item.permissions || ''
+      return (item.author || item.owner || '').toLowerCase()
+    }
+    const left = getValue(a)
+    const right = getValue(b)
+    if (left < right) return -direction
+    if (left > right) return direction
+    return a.name.localeCompare(b.name) * direction
+  })
+})
 
 const emit = defineEmits<{
   (e: 'select', item: SftpFileItem): void
@@ -31,7 +65,7 @@ const emit = defineEmits<{
   (e: 'connect-tab', tab: SftpTab): void
 }>()
 
-function getFileIcon(item: SftpFileItem): any {
+function getFileIcon(item: SftpFileItem): Component {
   if (item.isDirectory) return Folder
   const ext = item.name.split('.').pop()?.toLowerCase() || ''
   if (['ts', 'js', 'vue', 'json', 'html', 'css', 'php', 'py', 'sh'].includes(ext)) return FileCode
@@ -121,7 +155,11 @@ function formatSymbolic(item: SftpFileItem): string {
               class="relative py-1.5 px-3 font-semibold select-none group/th text-left"
               :style="{ width: `${colWidths.name}px` }"
             >
-              <div class="truncate">Filename</div>
+              <button type="button" class="flex items-center space-x-1 hover:text-white" @click="toggleSort('name')">
+                <span>Filename</span>
+                <ArrowUp v-if="sortKey === 'name' && sortDirection === 'asc'" class="w-3 h-3" />
+                <ArrowDown v-else-if="sortKey === 'name'" class="w-3 h-3" />
+              </button>
               <div
                 class="absolute right-0 top-0 bottom-0 w-2.5 cursor-col-resize flex items-center justify-center z-20 group/handle"
                 title="Drag to resize column"
@@ -134,7 +172,11 @@ function formatSymbolic(item: SftpFileItem): string {
               class="relative py-1.5 px-3 font-semibold select-none group/th text-right"
               :style="{ width: `${colWidths.size}px` }"
             >
-              <div class="truncate pr-1">Size</div>
+              <button type="button" class="flex items-center justify-end space-x-1 hover:text-white w-full" @click="toggleSort('size')">
+                <span>Size</span>
+                <ArrowUp v-if="sortKey === 'size' && sortDirection === 'asc'" class="w-3 h-3" />
+                <ArrowDown v-else-if="sortKey === 'size'" class="w-3 h-3" />
+              </button>
               <div
                 class="absolute right-0 top-0 bottom-0 w-2.5 cursor-col-resize flex items-center justify-center z-20 group/handle"
                 title="Drag to resize column"
@@ -147,7 +189,11 @@ function formatSymbolic(item: SftpFileItem): string {
               class="relative py-1.5 px-3 font-semibold select-none group/th text-left"
               :style="{ width: `${colWidths.permissions}px` }"
             >
-              <div class="truncate">Permissions</div>
+              <button type="button" class="flex items-center space-x-1 hover:text-white" @click="toggleSort('permissions')">
+                <span>Permissions</span>
+                <ArrowUp v-if="sortKey === 'permissions' && sortDirection === 'asc'" class="w-3 h-3" />
+                <ArrowDown v-else-if="sortKey === 'permissions'" class="w-3 h-3" />
+              </button>
               <div
                 class="absolute right-0 top-0 bottom-0 w-2.5 cursor-col-resize flex items-center justify-center z-20 group/handle"
                 title="Drag to resize column"
@@ -160,7 +206,11 @@ function formatSymbolic(item: SftpFileItem): string {
               class="relative py-1.5 px-3 font-semibold select-none group/th text-left"
               :style="{ width: `${colWidths.author}px` }"
             >
-              <div class="truncate">Author</div>
+              <button type="button" class="flex items-center space-x-1 hover:text-white" @click="toggleSort('author')">
+                <span>Author</span>
+                <ArrowUp v-if="sortKey === 'author' && sortDirection === 'asc'" class="w-3 h-3" />
+                <ArrowDown v-else-if="sortKey === 'author'" class="w-3 h-3" />
+              </button>
               <div
                 class="absolute right-0 top-0 bottom-0 w-2.5 cursor-col-resize flex items-center justify-center z-20 group/handle"
                 title="Drag to resize column"
@@ -173,7 +223,11 @@ function formatSymbolic(item: SftpFileItem): string {
               class="relative py-1.5 px-3 font-semibold select-none group/th text-left"
               :style="{ width: `${colWidths.date}px` }"
             >
-              <div class="truncate">Date Modified</div>
+              <button type="button" class="flex items-center space-x-1 hover:text-white" @click="toggleSort('modifyTime')">
+                <span>Date Modified</span>
+                <ArrowUp v-if="sortKey === 'modifyTime' && sortDirection === 'asc'" class="w-3 h-3" />
+                <ArrowDown v-else-if="sortKey === 'modifyTime'" class="w-3 h-3" />
+              </button>
               <div
                 class="absolute right-0 top-0 bottom-0 w-2.5 cursor-col-resize flex items-center justify-center z-20 group/handle"
                 title="Drag to resize column"
@@ -204,7 +258,7 @@ function formatSymbolic(item: SftpFileItem): string {
             <td class="p-0 border-none"></td>
           </tr>
           <tr
-            v-for="item in items"
+            v-for="item in sortedItems"
             :key="item.path"
             class="hover:bg-[#252C3D] cursor-pointer transition-colors"
             :class="{ 'bg-blue-600/20 text-white': selectedFile?.path === item.path }"

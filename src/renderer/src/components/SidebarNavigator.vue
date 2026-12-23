@@ -60,6 +60,16 @@ const isCollapsed = computed({
   get: () => props.collapsed,
   set: (val: boolean) => emit('update:collapsed', val)
 })
+const isHoverExpanded = ref(false)
+const isVisuallyCollapsed = computed(() => isCollapsed.value && !isHoverExpanded.value)
+
+function handleSidebarMouseEnter(): void {
+  if (isCollapsed.value) isHoverExpanded.value = true
+}
+
+function handleSidebarMouseLeave(): void {
+  if (isCollapsed.value) isHoverExpanded.value = false
+}
 
 const searchQuery = ref('')
 const asideRef = ref<HTMLElement | null>(null)
@@ -227,11 +237,18 @@ onUnmounted(() => {
     ref="asideRef"
     class="relative bg-[#20242F] flex flex-col justify-between select-none overflow-hidden h-full z-20 shrink-0"
     :class="[
-      isCollapsed ? 'w-0 border-r-0' : 'border-r border-[#282F3E]',
+      isVisuallyCollapsed ? 'w-2 border-r-0' : 'border-r border-[#282F3E] shadow-xl',
       isResizing ? 'transition-none select-none' : 'transition-[width] duration-150'
     ]"
-    :style="!isCollapsed ? { width: `${sidebarWidth}px` } : {}"
+    :style="!isVisuallyCollapsed ? { width: `${sidebarWidth}px` } : {}"
+    @mouseenter="handleSidebarMouseEnter"
+    @mouseleave="handleSidebarMouseLeave"
   >
+    <div
+      v-if="isVisuallyCollapsed"
+      class="absolute left-0 top-0 bottom-0 w-2 cursor-e-resize z-50 bg-blue-500/20 hover:bg-blue-500/70 transition-colors"
+      title="Hover to show sidebar"
+    />
     <!-- Resize Handle -->
     <div
       v-if="!isCollapsed"

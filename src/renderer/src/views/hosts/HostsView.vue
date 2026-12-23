@@ -13,7 +13,9 @@ import {
   FolderSync,
   Code2,
   Folder,
-  CheckSquare
+  CheckSquare,
+  LoaderCircle,
+  Wifi
 } from 'lucide-vue-next'
 import { HostItem } from '../../types/connection'
 import ProdBadge from '../../components/ProdBadge.vue'
@@ -43,6 +45,53 @@ const emit = defineEmits<{
   (e: 'bulk-update', payload: { hostIds: number[]; updates: Record<string, unknown> }): void
   (e: 'bulk-delete', hostIds: number[]): void
 }>()
+
+interface TestResult {
+  success: boolean
+  message: string
+}
+
+const testResults = ref<Record<number, TestResult>>({})
+const testingHostIds = ref<Set<number>>(new Set())
+const isTestingAll = ref(false)
+
+async function testHost(host: HostItem): Promise<void> {
+  if (!window.api?.testConnection || testingHostIds.value.has(host.id)) return
+  testingHostIds.value.add(host.id)
+  try {
+    const result = await window.api.testConnection({
+      type: 'ssh',
+      host: host.ip,
+      port: Number(host.port) || 22,
+      user: host.user || 'root',
+      password: host.password || ''
+    })
+    testResults.value[host.id] = result
+  } catch (err: unknown) {
+    testResults.value[host.id] = {
+      success: false,
+      message: err instanceof Error ? err.message : String(err)
+    }
+  } finally {
+    testingHostIds.value.delete(host.id)
+  }
+}
+
+async function testSelectedConnections(): Promise<void> {
+  const hosts = props.hostsList.filter((host) => selectedHostIds.value.has(host.id))
+  if (hosts.length === 0) return
+  await Promise.all(hosts.map((host) => testHost(host)))
+}
+
+async function testAllConnections(): Promise<void> {
+  if (isTestingAll.value) return
+  isTestingAll.value = true
+  try {
+    await Promise.all(props.hostsList.map((host) => testHost(host)))
+  } finally {
+    isTestingAll.value = false
+  }
+}
 
 // Multi-Selection State
 const { activeConnectedHostIds } = useActiveConnections()
@@ -166,7 +215,18 @@ function handleBulkDelete(): void {
 
         <button
           type="button"
-          class="p-1.5 text-[#9CA5B8] hover:text-white hover:bg-[#2C3345] rounded transition-colors"
+          class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition-colors shadow-sm flex items-center space-x-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+          :disabled="isTestingAll || hostsList.length === 0"
+          @click="testAllConnections"
+        >
+          <LoaderCircle v-if="isTestingAll" class="w-3.5 h-3.5 animate-spin" />
+          <Wifi v-else class="w-3.5 h-3.5" />
+          <span>Test All Connections</span>
+        </button>
+
+        <button
+          type="button"
+          class="p-1.5 text-[#9CA5B8] hover:text-white hover:bg-[#2C3345] rounded-lg transition-colors"
           title="Reload Connections"
           @click="emit('reload')"
         >
@@ -188,10 +248,21 @@ function handleBulkDelete(): void {
         </div>
 
         <div class="flex items-center space-x-2">
-          <button
-            type="button"
-            class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition-colors shadow-sm flex items-center space-x-1.5 cursor-pointer"
-            @click="showBulkEditModal = true"
+           <button
+             type="button"
+             class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs transition-colors shadow-sm flex items-center space-x-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+             :disabled="testingHostIds.size > 0"
+             @click="testSelectedConnections"
+           >
+             <LoaderCircle v-if="testingHostIds.size > 0" class="w-3.5 h-3.5 animate-spin" />
+             <Wifi v-else class="w-3.5 h-3.5" />
+             <span>Test Connection</span>
+           </button>
+
+           <button
+             type="button"
+             class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition-colors shadow-sm flex items-center space-x-1.5 cursor-pointer"
+             @click="showBulkEditModal = true"
           >
             <Pencil class="w-3.5 h-3.5" />
             <span>Bulk Edit</span>
@@ -303,18 +374,23 @@ function handleBulkDelete(): void {
               <td class="py-3 px-4 font-mono text-[#8E99AF] whitespace-nowrap max-w-[220px] truncate" :title="h.remotePath">
                 {{ h.remotePath }}
               </td>
-              <td class="py-3 px-4 whitespace-nowrap">
-                <span
-                  class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px]"
-                  :class="
-                    activeConnectedHostIds.has(h.id)
-                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                      : 'bg-slate-800 text-slate-400 border border-slate-700/60'
-                  "
-                >
-                  <span>{{ activeConnectedHostIds.has(h.id) ? 'Connected' : (h.status || 'Ready') }}</span>
-                </span>
-              </td>
+               <td class="py-3 px-4 whitespace-nowrap">
+                 <span
+                   class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px]"
+                   :class="
+                     testResults[h.id]
+                       ? testResults[h.id].success
+                         ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                         : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                       : activeConnectedHostIds.has(h.id)
+                         ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                         : 'bg-slate-800 text-slate-400 border border-slate-700/60'
+                   "
+                   :title="testResults[h.id]?.message"
+                 >
+                   <span>{{ testResults[h.id] ? (testResults[h.id].success ? 'Test Passed' : 'Test Failed') : (activeConnectedHostIds.has(h.id) ? 'Connected' : (h.status || 'Ready')) }}</span>
+                 </span>
+               </td>
               <td class="py-3 px-4 text-right whitespace-nowrap space-x-1 shrink-0" @click.stop>
                 <button
                   type="button"
@@ -340,10 +416,20 @@ function handleBulkDelete(): void {
                 >
                   <Code2 class="w-3.5 h-3.5" />
                 </button>
-                <button
-                  type="button"
-                  class="px-1.5 py-1 hover:bg-blue-500/20 text-slate-400 hover:text-blue-400 rounded-lg text-[11px] transition-colors cursor-pointer"
-                  title="Edit Connection"
+                 <button
+                   type="button"
+                   class="px-2 py-1 hover:bg-emerald-500/20 text-slate-400 hover:text-emerald-400 rounded-lg text-[11px] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                   :disabled="testingHostIds.has(h.id)"
+                   title="Test Connection"
+                   @click.stop="testHost(h)"
+                 >
+                   <LoaderCircle v-if="testingHostIds.has(h.id)" class="w-3.5 h-3.5 animate-spin" />
+                   <Wifi v-else class="w-3.5 h-3.5" />
+                 </button>
+                 <button
+                   type="button"
+                   class="px-1.5 py-1 hover:bg-blue-500/20 text-slate-400 hover:text-blue-400 rounded-lg text-[11px] transition-colors cursor-pointer"
+                   title="Edit Connection"
                   @click.stop="emit('edit-host', h)"
                 >
                   <Pencil class="w-3.5 h-3.5" />

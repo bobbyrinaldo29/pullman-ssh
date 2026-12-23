@@ -13,6 +13,7 @@ export interface TransferItem {
   target: string
   size: number
   status: 'queued' | 'transferring' | 'completed' | 'failed'
+  progress: number
   error?: string
   time: string
 }

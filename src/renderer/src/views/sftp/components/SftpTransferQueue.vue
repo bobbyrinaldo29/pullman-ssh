@@ -146,6 +146,15 @@ const emit = defineEmits<{
             <td class="py-1 px-3 text-slate-500 truncate max-w-[200px]" :title="t.source">{{ t.source }}</td>
             <td class="py-1 px-3 text-slate-400 truncate max-w-[200px]" :title="t.target">{{ t.target }}</td>
             <td class="py-1 px-3 text-right whitespace-nowrap">
+              <div v-if="t.status === 'transferring'" class="w-24 ml-auto mb-1">
+                <div class="h-1.5 rounded-full bg-slate-700/70 overflow-hidden">
+                  <div
+                    class="h-full rounded-full bg-blue-500 transition-[width] duration-200"
+                    :style="{ width: `${t.progress}%` }"
+                  ></div>
+                </div>
+                <div class="text-[9px] text-slate-400 mt-0.5">{{ Math.round(t.progress) }}%</div>
+              </div>
               <span
                 class="px-1.5 py-0.2 rounded text-[10px] font-semibold inline-flex items-center space-x-1"
                 :class="{
