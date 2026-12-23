@@ -1,15 +1,68 @@
 <script setup lang="ts">
-import { Server, Shield, Heart } from 'lucide-vue-next'
+import { ref, onMounted } from 'vue'
+import { Server, Shield, Heart, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-vue-next'
+
+declare const __APP_VERSION__: string
+
+const UPDATE_CHECK_KEY = 'pullman_last_update_check'
+const UPDATE_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000
+const RELEASES_API_URL = 'https://api.github.com/repos/bobbyrinaldo29/pullman-ssh/releases/latest'
+
+const isCheckingUpdate = ref(false)
+const updateMessage = ref('')
+const updateAvailable = ref(false)
 
 const appInfo = {
   name: 'Pullman SSH Client & Database Workbench',
-  version: '2.0.0',
+  version: __APP_VERSION__,
   electron: '30.0.0',
   chromium: '124.0.6367.243',
   node: '20.12.2',
   v8: '12.4.254.20-electron.0',
   os: navigator.userAgent.includes('Mac') ? 'macOS' : 'Windows x64'
 }
+
+function compareVersions(latest: string, current: string): boolean {
+  const latestParts = latest.replace(/^v/, '').split('.').map(Number)
+  const currentParts = current.replace(/^v/, '').split('.').map(Number)
+  for (let i = 0; i < Math.max(latestParts.length, currentParts.length); i++) {
+    if ((latestParts[i] || 0) !== (currentParts[i] || 0)) {
+      return (latestParts[i] || 0) > (currentParts[i] || 0)
+    }
+  }
+  return false
+}
+
+async function checkForUpdates(silent = false): Promise<void> {
+  if (isCheckingUpdate.value) return
+  isCheckingUpdate.value = true
+  if (!silent) updateMessage.value = ''
+  try {
+    const response = await fetch(RELEASES_API_URL, { headers: { Accept: 'application/vnd.github+json' } })
+    if (!response.ok) throw new Error(`Update check failed (${response.status})`)
+    const release = (await response.json()) as { tag_name?: string; html_url?: string }
+    const latestVersion = release.tag_name || ''
+    updateAvailable.value = compareVersions(latestVersion, appInfo.version)
+    updateMessage.value = updateAvailable.value
+      ? `Update ${latestVersion} is available.`
+      : `You are using the latest version (${appInfo.version}).`
+    if (updateAvailable.value && release.html_url) {
+      window.open(release.html_url, '_blank')
+    }
+    localStorage.setItem(UPDATE_CHECK_KEY, String(Date.now()))
+  } catch (err: unknown) {
+    if (!silent) updateMessage.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    isCheckingUpdate.value = false
+  }
+}
+
+onMounted(() => {
+  const lastCheck = Number(localStorage.getItem(UPDATE_CHECK_KEY) || 0)
+  if (Date.now() - lastCheck >= UPDATE_INTERVAL_MS) {
+    checkForUpdates(true)
+  }
+})
 </script>
 
 <template>
@@ -64,6 +117,23 @@ const appInfo = {
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="p-4 rounded-lg bg-[#1D222E] border border-[#2B3245] flex items-center justify-between gap-3">
+      <div class="flex items-center space-x-2 text-slate-300 text-xs">
+        <CheckCircle2 v-if="!updateAvailable && updateMessage" class="w-4 h-4 text-emerald-400" />
+        <AlertCircle v-else-if="updateAvailable" class="w-4 h-4 text-amber-400" />
+        <span>{{ updateMessage || 'Check whether a newer version is available.' }}</span>
+      </div>
+      <button
+        type="button"
+        class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1.5 shrink-0"
+        :disabled="isCheckingUpdate"
+        @click="checkForUpdates()"
+      >
+        <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': isCheckingUpdate }" />
+        <span>{{ isCheckingUpdate ? 'Checking...' : 'Check for Updates' }}</span>
+      </button>
     </div>
 
     <!-- Security & License -->

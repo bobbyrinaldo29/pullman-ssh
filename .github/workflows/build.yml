@@ -7,7 +7,7 @@ on:
     - 'v*'
 
 permissions:
-  contents: read
+  contents: write # Diubah dari read menjadi write agar bisa membuat GitHub Release
 
 jobs:
   build:
@@ -60,7 +60,6 @@ jobs:
     - name: Package application
       run: pnpm exec electron-builder --${{ matrix.platform }} --${{ matrix.arch }} --publish never
       env:
-          # Mencegah error jika tidak menggunakan sertifikat Apple/Windows Code Signing
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
     - name: Upload artifacts
@@ -76,3 +75,23 @@ jobs:
             dist/*.rpm
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    name: Create GitHub Release
+    needs: build # Menunggu semua OS selesai build
+    if: startsWith(github.ref, 'refs/tags/v') # Hanya jalan saat trigger dari tag v*
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Download all artifacts
+      uses: actions/download-artifact@v4
+      with:
+          path: artifacts
+          merge-multiple: true
+
+    - name: Publish Release
+      uses: softprops/action-gh-release@v2
+      with:
+          generate_release_notes: true
+          files: |
+            artifacts/*

@@ -24,6 +24,7 @@ import { useCornerStyle } from './composables/useCornerStyle'
 import { useAppearance } from './composables/useAppearance'
 import { useGlobalGitCredentials } from './composables/useGlobalGitCredentials'
 import type { RedmineChangeNotification } from './views/redmine/types'
+declare const __APP_VERSION__: string
 
 const { toggleTheme } = useTheme()
 useCornerStyle()
@@ -77,7 +78,7 @@ const {
   handleMoveHostToGroup
 } = useAppConnections()
 
-const appVersion = '2.0.0'
+const appVersion = __APP_VERSION__
 const currentView = ref<
   'hosts' | 'ssh' | 'query' | 'sftp' | 'redmine' | 'editor' | 'settings' | 'pull-blast' | 'schema-compare'
 >('hosts')
