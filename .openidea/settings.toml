@@ -1,0 +1,2 @@
+[agents]
+mcpServers = { codegraph = { args = ["serve", "--mcp"], command = "codegraph", enabled = true, transport = "stdio" } }
