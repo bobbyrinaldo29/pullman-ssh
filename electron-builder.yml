@@ -41,7 +41,7 @@ dmg:
 linux:
   target:
     - AppImage
-    - snap
+    - rpm
     - deb
   maintainer: electronjs.org
   category: Utility
