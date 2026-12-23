@@ -18,9 +18,6 @@ jobs:
       matrix:
         include:
         - platform: win
-          arch: ia32
-          runner: windows-latest
-        - platform: win
           arch: x64
           runner: windows-latest
         - platform: win
@@ -76,6 +73,6 @@ jobs:
             dist/*.zip
             dist/*.AppImage
             dist/*.deb
-            dist/*.snap
+            dist/*.rpm
           if-no-files-found: error
           retention-days: 14
