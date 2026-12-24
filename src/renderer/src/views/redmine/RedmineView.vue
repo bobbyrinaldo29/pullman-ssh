@@ -28,7 +28,11 @@ const {
   projects,
   selectedProjectId,
   issues,
-  filteredIssues,
+  displayedIssues,
+  currentPage,
+  pageSize,
+  totalIssuesCount,
+  totalPages,
   selectedIssue,
   trackers,
   statuses,
@@ -56,6 +60,8 @@ const {
   fetchMetadata,
   fetchProjects,
   fetchIssues,
+  goToPage,
+  changePageSize,
   fetchIssueDetail,
   createIssue,
   updateIssue,
@@ -144,7 +150,7 @@ function handleSelectProject(id: number): void {
   selectedProjectId.value = id
   activeTab.value = 'issues'
   fetchMetadata(id)
-  fetchIssues()
+  fetchIssues({ resetPage: true })
 }
 
 function handleRefresh(): void {
@@ -274,16 +280,23 @@ function handleSelectNotification(item: RedmineChangeNotification): void {
           v-else-if="activeTab === 'issues'"
           v-model:selected-project-id="selectedProjectId"
           v-model:filters="filters"
-          :issues="filteredIssues"
+          :issues="displayedIssues"
           :trackers="trackers"
           :priorities="priorities"
           :queries="queries"
           :is-loading="isLoading"
           :error="error"
+          :current-page="currentPage"
+          :page-size="pageSize"
+          :total-count="totalIssuesCount"
+          :total-pages="totalPages"
+          :is-filtered-by-search="Boolean(filters.search.trim())"
           @select-issue="(issue) => openIssueTab(issue)"
           @new-issue="showNewIssueModal = true"
-          @apply-filters="fetchIssues"
-          @clear-filters="() => { filters.status = 'open'; filters.trackerId = 'all'; filters.priorityId = 'all'; filters.queryId = 'all'; filters.search = ''; fetchIssues(); }"
+          @apply-filters="fetchIssues({ resetPage: true })"
+          @clear-filters="() => { filters.status = 'open'; filters.trackerId = 'all'; filters.priorityId = 'all'; filters.queryId = 'all'; filters.search = ''; fetchIssues({ resetPage: true }); }"
+          @page-change="goToPage"
+          @page-size-change="changePageSize"
         />
 
         <!-- Overview View -->
