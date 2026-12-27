@@ -29,6 +29,7 @@ import {
   formatShortRelative
 } from '../utils/issueDisplay'
 import RedmineQueriesSidebar from './RedmineQueriesSidebar.vue'
+import RedminePaginationBar from './RedminePaginationBar.vue'
 import { useIssueColumns } from '../composables/useIssueColumns'
 import { useIssueSorting } from '../composables/useIssueSorting'
 
@@ -42,11 +43,21 @@ const props = withDefaults(
     filters: RedmineFilterOptions
     isLoading: boolean
     error?: string | null
+    currentPage?: number
+    pageSize?: number
+    totalCount?: number
+    totalPages?: number
+    isFilteredBySearch?: boolean
   }>(),
   {
     queries: () => [],
     selectedProjectId: 'all',
-    error: null
+    error: null,
+    currentPage: 1,
+    pageSize: 25,
+    totalCount: 0,
+    totalPages: 1,
+    isFilteredBySearch: false
   }
 )
 
@@ -57,6 +68,8 @@ const emit = defineEmits<{
   (e: 'clear-filters'): void
   (e: 'update:selected-project-id', id: number | 'all'): void
   (e: 'update:filters', filters: RedmineFilterOptions): void
+  (e: 'page-change', page: number): void
+  (e: 'page-size-change', size: number): void
 }>()
 
 const showFilters = ref(true)
@@ -135,7 +148,7 @@ const { sortKey, sortDirection, toggleSort, sortedIssues } = useIssueSorting(() 
             <component :is="showFilters ? ChevronDown : ChevronRight" class="w-3.5 h-3.5 text-slate-400" />
             <Filter class="w-3.5 h-3.5 text-sky-400" />
             <span>Filters</span>
-            <span class="text-[10px] text-slate-400 font-normal">({{ props.issues.length }} issues shown)</span>
+            <span class="text-[10px] text-slate-400 font-normal">({{ props.totalCount || props.issues.length }} total, {{ props.issues.length }} shown)</span>
           </div>
           <div class="flex items-center space-x-2" @click.stop>
             <button
@@ -419,12 +432,16 @@ const { sortKey, sortDirection, toggleSort, sortedIssues } = useIssueSorting(() 
       </div>
 
       <!-- Redmine Pagination Bar -->
-      <div class="h-8 px-4 bg-[#171c26] border-t border-[#252e3f] flex items-center justify-between text-[11px] text-slate-400 shrink-0">
-        <div>Showing {{ props.issues.length }} issue{{ props.issues.length !== 1 ? 's' : '' }}</div>
-        <div class="flex items-center space-x-3">
-          <span>Per page: <strong>25, 50, 100</strong></span>
-        </div>
-      </div>
+      <RedminePaginationBar
+        :current-page="props.currentPage"
+        :page-size="props.pageSize"
+        :total-count="props.totalCount || props.issues.length"
+        :shown-count="props.issues.length"
+        :is-loading="props.isLoading"
+        :is-filtered-by-search="props.isFilteredBySearch"
+        @page-change="(page) => emit('page-change', page)"
+        @page-size-change="(size) => emit('page-size-change', size)"
+      />
     </div>
 
     <RedmineQueriesSidebar
