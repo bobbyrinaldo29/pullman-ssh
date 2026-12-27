@@ -4,26 +4,29 @@ afterPack: build/afterPack.js
 directories:
   buildResources: build
 files:
-  - '!**/.vscode/**'
-  - '!**/.agents/**'
-  - '!**/.codegraph/**'
-  - '!**/*.sock'
-  - '!src/**'
-  - '!build/**'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml,pnpm-workspace.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
-  - '!{dist,dist2,release,release_*}/**'
+- '!**/.vscode/**'
+- '!**/.agents/**'
+- '!**/.codegraph/**'
+- '!**/*.sock'
+- '!src/**'
+- '!build/**'
+- '!electron.vite.config.{js,ts,mjs,cjs}'
+- '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+- '!{.env,.env.*,.npmrc,pnpm-lock.yaml,pnpm-workspace.yaml}'
+- '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+- '!{dist,dist2,release,release_*}/**'
 asarUnpack:
-  - resources/**
+- resources/**
 win:
-  executableName: v2
+  executableName: ${productName}
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
+  oneClick: false
+  perMachine: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  artifactName: ${name}-${version}-${arch}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
-  createDesktopShortcut: always
 mac:
   identity: null
   entitlements: build/entitlements.mac.plist
@@ -31,20 +34,20 @@ mac:
   hardenedRuntime: false
   gatekeeperAssess: false
   extendInfo:
-    - NSCameraUsageDescription: Application requests access to the device's camera.
-    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
-    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
+  - NSCameraUsageDescription: Application requests access to the device's camera.
+  - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
+  - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
+  - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
   notarize: false
 dmg:
-  artifactName: ${name}-${version}.${ext}
+  artifactName: ${name}-${version}-${arch}.${ext}
 linux:
   target:
-    - AppImage
-    - rpm
-    - deb
+  - AppImage
+  - rpm
+  - deb
   maintainer: electronjs.org
   category: Utility
 appImage:
-  artifactName: ${name}-${version}.${ext}
+  artifactName: ${name}-${version}-${arch}.${ext}
 npmRebuild: false

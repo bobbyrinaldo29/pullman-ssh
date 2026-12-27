@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted } from 'vue'
 import { Server, Shield, Heart, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-vue-next'
+import { useAppUpdate } from '../../../composables/useAppUpdate'
 
-declare const __APP_VERSION__: string
-
-const UPDATE_CHECK_KEY = 'pullman_last_update_check'
-const UPDATE_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000
-const RELEASES_API_URL = 'https://api.github.com/repos/bobbyrinaldo29/pullman-ssh/releases/latest'
-
-const isCheckingUpdate = ref(false)
-const updateMessage = ref('')
-const updateAvailable = ref(false)
+const {
+  currentVersion,
+  isCheckingUpdate,
+  updateMessage,
+  updateAvailable,
+  checkForUpdates,
+  initBackgroundUpdateCheck
+} = useAppUpdate()
 
 const appInfo = {
   name: 'Pullman SSH Client & Database Workbench',
-  version: __APP_VERSION__,
+  version: currentVersion,
   electron: '30.0.0',
   chromium: '124.0.6367.243',
   node: '20.12.2',
@@ -22,46 +22,8 @@ const appInfo = {
   os: navigator.userAgent.includes('Mac') ? 'macOS' : 'Windows x64'
 }
 
-function compareVersions(latest: string, current: string): boolean {
-  const latestParts = latest.replace(/^v/, '').split('.').map(Number)
-  const currentParts = current.replace(/^v/, '').split('.').map(Number)
-  for (let i = 0; i < Math.max(latestParts.length, currentParts.length); i++) {
-    if ((latestParts[i] || 0) !== (currentParts[i] || 0)) {
-      return (latestParts[i] || 0) > (currentParts[i] || 0)
-    }
-  }
-  return false
-}
-
-async function checkForUpdates(silent = false): Promise<void> {
-  if (isCheckingUpdate.value) return
-  isCheckingUpdate.value = true
-  if (!silent) updateMessage.value = ''
-  try {
-    const response = await fetch(RELEASES_API_URL, { headers: { Accept: 'application/vnd.github+json' } })
-    if (!response.ok) throw new Error(`Update check failed (${response.status})`)
-    const release = (await response.json()) as { tag_name?: string; html_url?: string }
-    const latestVersion = release.tag_name || ''
-    updateAvailable.value = compareVersions(latestVersion, appInfo.version)
-    updateMessage.value = updateAvailable.value
-      ? `Update ${latestVersion} is available.`
-      : `You are using the latest version (${appInfo.version}).`
-    if (updateAvailable.value && release.html_url) {
-      window.open(release.html_url, '_blank')
-    }
-    localStorage.setItem(UPDATE_CHECK_KEY, String(Date.now()))
-  } catch (err: unknown) {
-    if (!silent) updateMessage.value = err instanceof Error ? err.message : String(err)
-  } finally {
-    isCheckingUpdate.value = false
-  }
-}
-
 onMounted(() => {
-  const lastCheck = Number(localStorage.getItem(UPDATE_CHECK_KEY) || 0)
-  if (Date.now() - lastCheck >= UPDATE_INTERVAL_MS) {
-    checkForUpdates(true)
-  }
+  initBackgroundUpdateCheck()
 })
 </script>
 

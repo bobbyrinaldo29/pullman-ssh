@@ -21,6 +21,7 @@ import {
   Zap,
   GitCompare
 } from 'lucide-vue-next'
+import { useAppUpdate } from '../composables/useAppUpdate'
 
 const props = withDefaults(
   defineProps<{
@@ -61,12 +62,32 @@ const isMac = ref(true)
 const isMaximized = ref(false)
 let cleanupMaximizeListener: (() => void) | null = null
 
+const {
+  isCheckingUpdate,
+  updateAvailable,
+  latestVersion,
+  checkForUpdates,
+  openUpdatePage,
+  initBackgroundUpdateCheck,
+  stopBackgroundUpdateCheck
+} = useAppUpdate()
+
+function handleUpdateButtonClick(): void {
+  if (updateAvailable.value) {
+    openUpdatePage()
+  } else {
+    void checkForUpdates(false)
+  }
+}
+
 function handleSftpClick(): void {
   emit('open-sftp')
   emit('data-transfer')
 }
 
 onMounted(async () => {
+  initBackgroundUpdateCheck()
+
   if (window.api?.platform) {
     isMac.value = window.api.platform === 'darwin'
   }
@@ -87,6 +108,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  stopBackgroundUpdateCheck()
   if (cleanupMaximizeListener) {
     cleanupMaximizeListener()
   }
@@ -237,10 +259,18 @@ function handleClose(): void {
         <!-- Cloud Sync / Update Check -->
         <button
           type="button"
-          title="Check Updates / Cloud Sync"
-          class="app-no-drag w-7 h-7 flex items-center justify-center rounded text-[#9CA5B8] hover:text-white hover:bg-[#2C3345] transition-colors"
+          :title="updateAvailable ? `Update available (${latestVersion})` : 'Check Updates / Cloud Sync'"
+          :disabled="isCheckingUpdate"
+          class="app-no-drag h-7 flex items-center justify-center transition-colors disabled:opacity-50"
+          :class="
+            updateAvailable
+              ? 'px-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-[11px] space-x-1.5 shadow-sm'
+              : 'w-7 rounded text-[#9CA5B8] hover:text-white hover:bg-[#2C3345]'
+          "
+          @click="handleUpdateButtonClick"
         >
-          <Cloud class="w-3.5 h-3.5" />
+          <Cloud class="w-3.5 h-3.5" :class="{ 'animate-pulse': isCheckingUpdate }" />
+          <span v-if="updateAvailable">Update</span>
         </button>
 
         <!-- Bookmark / Documentation -->
