@@ -9,6 +9,7 @@ import '@xterm/xterm/css/xterm.css'
 import { useTheme } from '../../../composables/useTheme'
 import { DARK_TERMINAL_THEME, LIGHT_TERMINAL_THEME } from '../utils/terminalThemes'
 import { setupTerminalKeyHandler, handleTerminalContextMenu } from '../utils/terminalKeyHandler'
+import SshChownSnippets from './SshChownSnippets.vue'
 import { SshTab } from '../types'
 
 const props = defineProps<{
@@ -201,6 +202,13 @@ function toggleSudoMode(): void {
   term?.focus()
 }
 
+function runRawSnippet(payload: { cmd: string; execute: boolean }): void {
+  if (window.api?.sshShellWrite) {
+    window.api.sshShellWrite(props.tab.id, payload.execute ? payload.cmd + '\n' : payload.cmd)
+  }
+  term?.focus()
+}
+
 function runQuickSnippet(cmd: string): void {
   const fullCmd = asSudo.value ? `sudo ${cmd}` : cmd
   if (window.api?.sshShellWrite) {
@@ -374,6 +382,13 @@ onUnmounted(() => {
         <Key v-else class="w-3 h-3 text-amber-400" />
         <span>{{ passwordSent ? 'Password Sent!' : 'SSH Password' }}</span>
       </button>
+
+      <!-- Chown to SSH User & Restore Chown Snippets -->
+      <SshChownSnippets
+        :ssh-user="tab.host.user || 'root'"
+        :disabled="tab.status !== 'connected'"
+        @run-command="runRawSnippet"
+      />
 
       <button
         v-for="s in quickSnippets"

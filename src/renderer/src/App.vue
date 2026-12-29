@@ -5,7 +5,6 @@ import NewConnectionDialog from './components/NewConnectionDialog.vue'
 import GitCredentialModal from './components/GitCredentialModal.vue'
 import SidebarNavigator from './components/SidebarNavigator.vue'
 import ImportExportDialog from './components/ImportExportDialog.vue'
-import NetworkStatusNotifier from './components/NetworkStatusNotifier.vue'
 import { HostItem } from './types/connection'
 import SftpView from './views/sftp/SftpView.vue'
 import HostsView from './views/hosts/HostsView.vue'
@@ -289,9 +288,6 @@ function handlePluginCenter(): void {
   <div
     class="flex flex-col h-screen w-screen bg-[#171A21] text-[#C2C9D6] select-none overflow-hidden font-sans relative"
   >
-    <!-- Internet Disconnect / Unstable Notification Banner -->
-    <NetworkStatusNotifier />
-
     <!-- Top Window TitleBar -->
     <TitleBar
       :current-view="currentView"

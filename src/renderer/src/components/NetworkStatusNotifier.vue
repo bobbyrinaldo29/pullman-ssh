@@ -1,120 +1,75 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  WifiOff,
-  AlertTriangle,
-  CheckCircle2,
-  RotateCw,
-  X
-} from 'lucide-vue-next'
+import { Wifi, WifiOff, AlertTriangle } from 'lucide-vue-next'
 import { useNetworkStatus } from '../composables/useNetworkStatus'
 
-const {
-  status,
-  latency,
-  isDismissed,
-  isChecking,
-  showRestoredBanner,
-  dismiss,
-  checkNow
-} = useNetworkStatus()
+const { status, latency, showRestoredBanner } = useNetworkStatus()
 
-const isVisible = computed(() => {
-  if (isDismissed.value) return false
-  return status.value === 'offline' || status.value === 'unstable' || showRestoredBanner.value
-})
-
-const bannerConfig = computed(() => {
+const indicatorConfig = computed(() => {
   if (status.value === 'offline') {
     return {
-      type: 'offline',
-      title: 'No Internet Connection',
-      desc: 'Your computer is offline. SSH, SFTP, AI, and database connections cannot be established.',
-      bg: 'bg-rose-950/90 border-rose-500/50 text-rose-200',
       icon: WifiOff,
-      iconColor: 'text-rose-400'
+      label: 'Offline',
+      title: 'No Internet Connection',
+      containerClass: 'bg-rose-500/15 border-rose-500/35 text-rose-300',
+      iconClass: 'text-rose-400 animate-pulse'
     }
   }
 
   if (status.value === 'unstable') {
     return {
-      type: 'unstable',
-      title: 'Unstable Internet Connection',
-      desc: `High latency (${latency.value}ms) detected. Remote terminal sessions and file transfers may experience delays.`,
-      bg: 'bg-amber-950/90 border-amber-500/50 text-amber-200',
       icon: AlertTriangle,
-      iconColor: 'text-amber-400'
+      label: latency.value > 0 ? `${latency.value}ms` : 'Slow',
+      title: `Unstable Internet Connection (${latency.value > 0 ? `${latency.value}ms` : 'High latency'})`,
+      containerClass: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
+      iconClass: 'text-amber-400'
+    }
+  }
+
+  const msLabel = latency.value > 0 ? `${latency.value}ms` : '--'
+  const isModerate = latency.value >= 250
+
+  if (showRestoredBanner.value) {
+    return {
+      icon: Wifi,
+      label: msLabel,
+      title: `Internet Connection Restored (${msLabel})`,
+      containerClass: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200',
+      iconClass: 'text-emerald-400'
+    }
+  }
+
+  if (isModerate) {
+    return {
+      icon: Wifi,
+      label: msLabel,
+      title: `Internet Connected (${msLabel})`,
+      containerClass: 'bg-amber-500/10 border-amber-500/25 text-amber-300',
+      iconClass: 'text-amber-400'
     }
   }
 
   return {
-    type: 'restored',
-    title: 'Internet Connection Restored',
-    desc: `All network services are back to normal (${latency.value > 0 ? latency.value + 'ms' : 'Online'}).`,
-    bg: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
-    icon: CheckCircle2,
-    iconColor: 'text-emerald-400'
+    icon: Wifi,
+    label: msLabel,
+    title: `Internet Connected (${msLabel})`,
+    containerClass: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300',
+    iconClass: 'text-emerald-400'
   }
 })
 </script>
 
 <template>
-  <Transition
-    enter-active-class="transition duration-300 ease-out transform"
-    enter-from-class="translate-y-8 opacity-0"
-    enter-to-class="translate-y-0 opacity-100"
-    leave-active-class="transition duration-200 ease-in transform"
-    leave-from-class="translate-y-0 opacity-100"
-    leave-to-class="translate-y-8 opacity-0"
+  <div
+    :title="indicatorConfig.title"
+    class="h-7 px-2 rounded-lg border flex items-center space-x-1.5 text-[11px] font-mono cursor-default select-none"
+    :class="indicatorConfig.containerClass"
   >
-    <div
-      v-if="isVisible"
-      class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92%] sm:w-auto min-w-[340px] shadow-2xl rounded-lg border backdrop-blur-md px-4 py-2.5 flex items-center justify-between gap-3 select-none"
-      :class="bannerConfig.bg"
-    >
-      <div class="flex items-center space-x-3 min-w-0">
-        <div class="p-1.5 rounded-lg bg-black/20 shrink-0">
-          <component
-            :is="bannerConfig.icon"
-            class="w-5 h-5 shrink-0"
-            :class="[bannerConfig.iconColor, { 'animate-pulse': status === 'offline' }]"
-          />
-        </div>
-        <div class="min-w-0">
-          <p class="text-xs font-bold leading-tight flex items-center gap-1.5">
-            <span>{{ bannerConfig.title }}</span>
-          </p>
-          <p class="text-[11px] opacity-80 leading-normal truncate max-w-xs sm:max-w-md mt-0.5">
-            {{ bannerConfig.desc }}
-          </p>
-        </div>
-      </div>
-
-      <div class="flex items-center space-x-2 shrink-0">
-        <button
-          v-if="status !== 'online'"
-          type="button"
-          class="px-3 py-1 rounded-lg border border-white/20 bg-black/25 hover:bg-black/40 text-white text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1.5 cursor-pointer"
-          :disabled="isChecking"
-          @click="checkNow"
-        >
-          <RotateCw
-            class="w-3.5 h-3.5"
-            :class="{ 'animate-spin': isChecking }"
-          />
-          <span class="text-[11px]">{{ isChecking ? 'Checking...' : 'Retry' }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="p-1 text-white/60 hover:text-white hover:bg-black/20 rounded-lg transition-colors cursor-pointer"
-          title="Dismiss Notification"
-          @click="dismiss"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-    </div>
-  </Transition>
+    <component
+      :is="indicatorConfig.icon"
+      class="w-3.5 h-3.5 shrink-0"
+      :class="indicatorConfig.iconClass"
+    />
+    <span class="leading-none">{{ indicatorConfig.label }}</span>
+  </div>
 </template>
-

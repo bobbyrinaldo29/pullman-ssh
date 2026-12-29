@@ -22,6 +22,7 @@ import {
   GitCompare
 } from 'lucide-vue-next'
 import { useAppUpdate } from '../composables/useAppUpdate'
+import NetworkStatusNotifier from './NetworkStatusNotifier.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -256,6 +257,9 @@ function handleClose(): void {
     <div class="flex items-center h-full">
       <!-- Group of Action Icons -->
       <div class="flex items-center space-x-0.5" :class="isMac ? 'pr-1' : 'pr-2'">
+        <!-- Network Status & Latency Indicator -->
+        <NetworkStatusNotifier class="mr-1" />
+
         <!-- Cloud Sync / Update Check -->
         <button
           type="button"
