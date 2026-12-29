@@ -18,7 +18,7 @@ files:
 asarUnpack:
 - resources/**
 win:
-  executableName: ${productName}
+  executableName: pullman
 nsis:
   oneClick: false
   perMachine: true
