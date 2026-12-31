@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Check, X, RotateCw, Terminal } from 'lucide-vue-next'
+import { Check, X, RotateCw, Terminal, Network, Key, CheckCircle2, AlertCircle } from 'lucide-vue-next'
 import {
+  DEFAULT_NINE_ROUTER_URL,
   REASONING_EFFORT_OPTIONS,
   type AiCliProviderId,
   type ReasoningEffort
@@ -21,6 +22,9 @@ const ai = useAiProviders()
 const draftEffort = ref<ReasoningEffort>(ai.reasoningEffort.value)
 const draftCliId = ref<AiCliProviderId>(ai.cliProviderId.value)
 const draftCliModel = ref<string>(ai.cliModel.value)
+const draftNineRouterUrl = ref<string>(ai.nineRouterUrl.value)
+const draftNineRouterApiKey = ref<string>(ai.nineRouterApiKey.value)
+const testStatus = ref<{ loading: boolean; ok?: boolean; message?: string } | null>(null)
 
 watch(
   () => props.show,
@@ -29,20 +33,76 @@ watch(
       draftEffort.value = ai.reasoningEffort.value
       draftCliId.value = ai.cliProviderId.value
       draftCliModel.value = ai.cliModel.value
-      void ai.detectCliProviders()
+      draftNineRouterUrl.value = ai.nineRouterUrl.value
+      draftNineRouterApiKey.value = ai.nineRouterApiKey.value
+      testStatus.value = null
+      void ai.detectCliProviders({
+        nineRouterUrl: draftNineRouterUrl.value,
+        nineRouterApiKey: draftNineRouterApiKey.value
+      })
     }
   }
 )
 
 watch(draftCliId, (id) => {
-  void ai.fetchCliModels(id)
+  testStatus.value = null
+  void ai.fetchCliModels(id, {
+    nineRouterUrl: draftNineRouterUrl.value,
+    nineRouterApiKey: draftNineRouterApiKey.value
+  })
 })
+
+function selectProvider(id: AiCliProviderId): void {
+  if (draftCliId.value !== id) {
+    draftCliId.value = id
+    draftCliModel.value = ''
+  }
+}
+
+async function handleTestNineRouter(): Promise<void> {
+  testStatus.value = { loading: true }
+  try {
+    const res = await ai.testNineRouterConnection({
+      nineRouterUrl: draftNineRouterUrl.value,
+      nineRouterApiKey: draftNineRouterApiKey.value
+    })
+    if (res.ok) {
+      const count = res.modelCount ?? 0
+      testStatus.value = {
+        loading: false,
+        ok: true,
+        message: `Connected (${count} model${count === 1 ? '' : 's'})`
+      }
+    } else {
+      testStatus.value = {
+        loading: false,
+        ok: false,
+        message: res.error || 'Connection failed'
+      }
+    }
+  } catch (err) {
+    testStatus.value = {
+      loading: false,
+      ok: false,
+      message: err instanceof Error ? err.message : String(err)
+    }
+  }
+}
+
+function handleRefreshModels(): void {
+  void ai.fetchCliModels(draftCliId.value, {
+    nineRouterUrl: draftNineRouterUrl.value,
+    nineRouterApiKey: draftNineRouterApiKey.value
+  })
+}
 
 function handleSave(): void {
   ai.applyConfig({
     cliProviderId: draftCliId.value,
     cliModel: draftCliModel.value.trim(),
-    effort: draftEffort.value
+    effort: draftEffort.value,
+    nineRouterUrl: draftNineRouterUrl.value.trim() || DEFAULT_NINE_ROUTER_URL,
+    nineRouterApiKey: draftNineRouterApiKey.value.trim()
   })
   emit('close')
 }
@@ -54,11 +114,10 @@ function handleSave(): void {
     class="absolute inset-0 z-50 bg-[#121418]/95 backdrop-blur-sm p-3.5 flex flex-col justify-between overflow-y-auto"
   >
     <div class="space-y-3">
-      <!-- Header -->
       <div class="flex items-center justify-between pb-2 border-b border-[#24272E]">
         <div class="flex items-center space-x-2">
           <Terminal class="w-4 h-4 text-purple-400" />
-          <span class="text-xs font-bold text-slate-100">Agent CLI Providers</span>
+          <span class="text-xs font-bold text-slate-100">AI Providers &amp; 9Router</span>
         </div>
         <button
           type="button"
@@ -69,15 +128,14 @@ function handleSave(): void {
         </button>
       </div>
 
-      <!-- Local Agent CLIs List -->
       <div class="space-y-2.5 text-xs">
         <div class="flex items-center justify-between text-[11px] text-slate-400">
-          <span>Select a signed-in local CLI agent:</span>
+          <span>Select a provider (9Router or local CLI):</span>
           <button
             type="button"
-            class="text-sky-400 hover:text-sky-300 flex items-center space-x-1 cursor-pointer"
+            class="text-sky-400 hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition-colors"
             :disabled="ai.isDetectingClis.value"
-            @click="ai.detectCliProviders()"
+            @click="ai.detectCliProviders({ nineRouterUrl: draftNineRouterUrl, nineRouterApiKey: draftNineRouterApiKey })"
           >
             <RotateCw class="w-3 h-3" :class="{ 'animate-spin': ai.isDetectingClis.value }" />
             <span>Scan</span>
@@ -94,24 +152,79 @@ function handleSave(): void {
                 ? 'bg-blue-600/15 border-blue-500 text-slate-100'
                 : 'bg-[#181B22] border-[#282F3E] text-slate-300 hover:border-[#3A4357]'
             "
-            @click="draftCliId = cli.id"
+            @click="selectProvider(cli.id)"
           >
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-1.5 font-semibold">
-                <Terminal class="w-3.5 h-3.5 text-purple-400" />
+                <Network v-if="cli.id === '9router'" class="w-3.5 h-3.5 text-emerald-400" />
+                <Terminal v-else class="w-3.5 h-3.5 text-purple-400" />
                 <span>{{ cli.name }}</span>
               </div>
               <span
                 class="px-1.5 py-0.5 rounded text-[9px] font-bold"
                 :class="cli.installed ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-500'"
               >
-                {{ cli.installed ? 'Detected' : 'Not Installed' }}
+                {{ cli.id === '9router' ? (cli.installed ? 'Online' : 'Offline') : cli.installed ? 'Detected' : 'Not Installed' }}
               </span>
             </div>
             <p class="text-[10px] text-slate-400 mt-0.5">{{ cli.description }}</p>
             <p v-if="cli.binaryPath" class="text-[9px] font-mono text-slate-500 mt-0.5 truncate">
               {{ cli.binaryPath }}
             </p>
+          </div>
+        </div>
+
+        <div
+          v-if="draftCliId === '9router'"
+          class="p-2.5 rounded-lg bg-[#161920] border border-[#2D3547] space-y-2"
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-slate-200 flex items-center space-x-1.5">
+              <Network class="w-3.5 h-3.5 text-emerald-400" />
+              <span>9Router Gateway</span>
+            </span>
+            <button
+              type="button"
+              class="px-2.5 py-1 rounded-lg border border-[#2D3547] bg-[#252B3A] hover:bg-[#2F374A] text-slate-200 text-[10px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1 cursor-pointer"
+              :disabled="testStatus?.loading"
+              @click="handleTestNineRouter"
+            >
+              <RotateCw v-if="testStatus?.loading" class="w-3 h-3 animate-spin" />
+              <span>{{ testStatus?.loading ? 'Testing...' : 'Test Connection' }}</span>
+            </button>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-[10px] text-slate-400">Base URL</label>
+            <input
+              v-model="draftNineRouterUrl"
+              type="text"
+              :placeholder="DEFAULT_NINE_ROUTER_URL"
+              class="w-full px-2.5 py-1.5 bg-[#121418] border border-[#2E3340] focus:border-blue-500 rounded-lg text-xs text-slate-100 font-mono focus:outline-none"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-[10px] text-slate-400 flex items-center space-x-1">
+              <Key class="w-2.5 h-2.5 text-slate-400" />
+              <span>API Key (Optional)</span>
+            </label>
+            <input
+              v-model="draftNineRouterApiKey"
+              type="password"
+              placeholder="Leave blank if local auth is disabled"
+              class="w-full px-2.5 py-1.5 bg-[#121418] border border-[#2E3340] focus:border-blue-500 rounded-lg text-xs text-slate-100 font-mono focus:outline-none"
+            />
+          </div>
+
+          <div
+            v-if="testStatus && !testStatus.loading"
+            class="text-[10px] flex items-center space-x-1.5 pt-0.5"
+            :class="testStatus.ok ? 'text-emerald-300' : 'text-rose-300'"
+          >
+            <CheckCircle2 v-if="testStatus.ok" class="w-3.5 h-3.5 shrink-0" />
+            <AlertCircle v-else class="w-3.5 h-3.5 shrink-0" />
+            <span class="truncate">{{ testStatus.message }}</span>
           </div>
         </div>
 
@@ -122,9 +235,9 @@ function handleSave(): void {
             </label>
             <button
               type="button"
-              class="text-[10px] text-sky-400 hover:text-sky-300 flex items-center space-x-1 cursor-pointer"
+              class="text-[10px] text-sky-400 hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition-colors"
               :disabled="ai.isLoadingModels.value"
-              @click="ai.fetchCliModels(draftCliId)"
+              @click="handleRefreshModels"
             >
               <RotateCw class="w-2.5 h-2.5" :class="{ 'animate-spin': ai.isLoadingModels.value }" />
               <span>Refresh</span>
@@ -134,9 +247,11 @@ function handleSave(): void {
             v-model="draftCliModel"
             class="w-full px-2.5 py-1.5 bg-[#14161B] border border-[#2E3340] focus:border-blue-500 rounded-lg text-xs text-slate-100 focus:outline-none"
           >
-            <option value="">CLI Default (Auto)</option>
+            <option value="">
+              {{ draftCliId === '9router' ? 'Default (combos)' : 'CLI Default (Auto)' }}
+            </option>
             <option v-for="m in ai.availableModels.value" :key="m.id" :value="m.id">
-              {{ m.label }} ({{ m.id }})
+              {{ m.label !== m.id ? m.label : m.id }}
             </option>
           </select>
           <input
@@ -148,7 +263,6 @@ function handleSave(): void {
         </div>
       </div>
 
-      <!-- Reasoning Effort (VS Code Tiers) -->
       <div class="space-y-1.5 pt-1">
         <div class="flex items-center justify-between text-[11px] font-medium text-slate-300">
           <span>Reasoning Effort</span>
@@ -176,11 +290,10 @@ function handleSave(): void {
       </div>
     </div>
 
-    <!-- Footer Actions -->
     <div class="pt-3 mt-3 border-t border-[#24272E] flex items-center justify-end space-x-2 shrink-0">
       <button
         type="button"
-        class="px-3.5 py-1.5 rounded-lg border border-[#2D3547] bg-[#252B3A] hover:bg-[#2F374A] text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+        class="px-3.5 py-1.5 rounded-lg border border-[#2D3547] bg-[#252B3A] hover:bg-[#2F374A] text-slate-300 hover:text-white text-xs font-medium transition-colors flex items-center space-x-1.5 cursor-pointer"
         @click="emit('close')"
       >
         Cancel
@@ -191,7 +304,7 @@ function handleSave(): void {
         @click="handleSave"
       >
         <Check class="w-3.5 h-3.5" />
-        <span>Save CLI</span>
+        <span>Save Provider</span>
       </button>
     </div>
   </div>

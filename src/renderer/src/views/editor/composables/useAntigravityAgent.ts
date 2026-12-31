@@ -30,7 +30,7 @@ export function useAntigravityAgent(
       id: 'init',
       role: 'assistant',
       content:
-        'Hello! Bring your own installed Agent CLI (Claude Code, Codex, Antigravity `agy`, Gemini CLI, OpenCode, or Cursor Agent). Select one below or in Settings (⚙️).',
+        'Hello! Connect to 9Router or bring your own installed Agent CLI (Claude Code, Codex, Antigravity `agy`, Gemini CLI, OpenCode, or Cursor Agent). Select one below or in Settings (⚙️).',
       timestamp: formatTime(new Date())
     }
   ])
@@ -110,9 +110,9 @@ export function useAntigravityAgent(
     })
 
     if (!result.ok) {
-      const errMsg = result.error || 'Failed to generate response from CLI.'
+      const errMsg = result.error || 'Failed to generate response from AI provider.'
       return {
-        text: `⚠️ **${ai.activeProviderLabel.value} Error**:\n${errMsg}\n\nCheck your Agent CLI installation/login in Terminal or switch CLI in Settings (⚙️).`
+        text: `⚠️ **${ai.activeProviderLabel.value} Error**:\n${errMsg}\n\nCheck your provider connection/CLI in Settings (⚙️).`
       }
     }
 

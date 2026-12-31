@@ -12,7 +12,8 @@ import {
   Bot,
   Settings,
   Gauge,
-  Terminal
+  Terminal,
+  Network
 } from 'lucide-vue-next'
 import { EditorTab } from '../types'
 import { useAntigravityAgent, type ReasoningEffort } from '../composables/useAntigravityAgent'
@@ -275,10 +276,11 @@ async function copyText(text: string, id: string): Promise<void> {
             <button
               type="button"
               class="p-1 rounded-lg hover:bg-[#2A303D] text-purple-400 hover:text-purple-300 transition-colors cursor-pointer shrink-0"
-              :title="`Active CLI: ${ai.activeProviderLabel.value} (Click to switch CLI)`"
+              :title="`Active Provider: ${ai.activeProviderLabel.value} (Click to switch provider)`"
               @click="showSettings = true"
             >
-              <Terminal class="w-3 h-3" />
+              <Network v-if="ai.cliProviderId.value === '9router'" class="w-3 h-3 text-emerald-400" />
+              <Terminal v-else class="w-3 h-3" />
             </button>
 
             <select
@@ -288,7 +290,7 @@ async function copyText(text: string, id: string): Promise<void> {
               @change="(e) => ai.setCliModel((e.target as HTMLSelectElement).value)"
             >
               <option value="">
-                {{ ai.isLoadingModels.value ? 'Loading...' : 'Auto' }}
+                {{ ai.isLoadingModels.value ? 'Loading...' : ai.cliProviderId.value === '9router' ? 'combos' : 'Auto' }}
               </option>
               <option v-for="m in ai.availableModels.value" :key="m.id" :value="m.id">
                 {{ m.label }}

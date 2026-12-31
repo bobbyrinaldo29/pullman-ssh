@@ -364,9 +364,23 @@ const api = {
     token?: string
     error?: string
   }> => ipcRenderer.invoke('ai:google-refresh-token', refreshToken),
-  detectAiCliProviders: (): Promise<any[]> => ipcRenderer.invoke('ai:detect-cli-providers'),
-  listAiCliModels: (providerId: string): Promise<Array<{ id: string; label: string }>> =>
-    ipcRenderer.invoke('ai:list-cli-models', providerId),
+  detectAiCliProviders: (options?: { nineRouterUrl?: string; nineRouterApiKey?: string }): Promise<any[]> =>
+    ipcRenderer.invoke('ai:detect-cli-providers', options),
+  listAiCliModels: (
+    providerId: string,
+    options?: { nineRouterUrl?: string; nineRouterApiKey?: string }
+  ): Promise<Array<{ id: string; label: string }>> =>
+    ipcRenderer.invoke('ai:list-cli-models', providerId, options),
+  testNineRouterConnection: (options?: {
+    nineRouterUrl?: string
+    nineRouterApiKey?: string
+  }): Promise<{
+    ok: boolean
+    baseUrl: string
+    modelCount?: number
+    models?: Array<{ id: string; label: string }>
+    error?: string
+  }> => ipcRenderer.invoke('ai:test-9router', options),
   runAiCliAgent: (payload: unknown): Promise<{
     ok: boolean
     text?: string

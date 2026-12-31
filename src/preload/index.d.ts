@@ -297,7 +297,10 @@ declare global {
         token?: string
         error?: string
       }>
-      detectAiCliProviders: () => Promise<
+      detectAiCliProviders: (options?: {
+        nineRouterUrl?: string
+        nineRouterApiKey?: string
+      }) => Promise<
         Array<{
           id: string
           name: string
@@ -308,13 +311,27 @@ declare global {
         }>
       >
       listAiCliModels: (
-        providerId: 'claude' | 'codex' | 'agy' | 'gemini' | 'opencode' | 'cursor-agent'
+        providerId: 'claude' | 'codex' | 'agy' | 'gemini' | 'opencode' | 'cursor-agent' | '9router',
+        options?: { nineRouterUrl?: string; nineRouterApiKey?: string }
       ) => Promise<Array<{ id: string; label: string }>>
+      testNineRouterConnection: (options?: {
+        nineRouterUrl?: string
+        nineRouterApiKey?: string
+      }) => Promise<{
+        ok: boolean
+        baseUrl: string
+        modelCount?: number
+        models?: Array<{ id: string; label: string }>
+        error?: string
+      }>
       runAiCliAgent: (payload: {
-        providerId: 'claude' | 'codex' | 'agy' | 'gemini' | 'opencode' | 'cursor-agent'
+        providerId: 'claude' | 'codex' | 'agy' | 'gemini' | 'opencode' | 'cursor-agent' | '9router'
         prompt: string
+        messages?: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>
         model?: string
         reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+        nineRouterUrl?: string
+        nineRouterApiKey?: string
       }) => Promise<{
         ok: boolean
         text?: string

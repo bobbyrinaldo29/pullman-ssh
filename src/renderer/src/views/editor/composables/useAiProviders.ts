@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import {
   AI_CLI_DISPLAY_NAMES,
+  DEFAULT_NINE_ROUTER_URL,
   type AiCliModelOption,
   type AiCliProviderId,
   type AiCliProviderInfo,
@@ -13,6 +14,8 @@ interface StoredCliState {
   cliProviderId: AiCliProviderId
   cliModel: string
   effort: ReasoningEffort
+  nineRouterUrl: string
+  nineRouterApiKey: string
 }
 
 function loadInitialState(): StoredCliState {
@@ -24,16 +27,20 @@ function loadInitialState(): StoredCliState {
       return {
         cliProviderId: parsed.cliProviderId || 'claude',
         cliModel: parsed.cliModel || '',
-        effort: parsed.effort || legacyEffort
+        effort: parsed.effort || legacyEffort,
+        nineRouterUrl: parsed.nineRouterUrl || DEFAULT_NINE_ROUTER_URL,
+        nineRouterApiKey: parsed.nineRouterApiKey || ''
       }
     }
-  } catch {
-    // ignore malformed persisted state
+  } catch (err) {
+    void err
   }
   return {
     cliProviderId: 'claude',
     cliModel: '',
-    effort: legacyEffort
+    effort: legacyEffort,
+    nineRouterUrl: DEFAULT_NINE_ROUTER_URL,
+    nineRouterApiKey: ''
   }
 }
 
@@ -42,6 +49,8 @@ const initial = loadInitialState()
 const cliProviderId = ref<AiCliProviderId>(initial.cliProviderId)
 const cliModel = ref<string>(initial.cliModel)
 const reasoningEffort = ref<ReasoningEffort>(initial.effort)
+const nineRouterUrl = ref<string>(initial.nineRouterUrl)
+const nineRouterApiKey = ref<string>(initial.nineRouterApiKey)
 const detectedClis = ref<AiCliProviderInfo[]>([])
 const isDetectingClis = ref(false)
 const availableModels = ref<AiCliModelOption[]>([])
@@ -52,12 +61,14 @@ function persistState(): void {
     const state: StoredCliState = {
       cliProviderId: cliProviderId.value,
       cliModel: cliModel.value,
-      effort: reasoningEffort.value
+      effort: reasoningEffort.value,
+      nineRouterUrl: nineRouterUrl.value,
+      nineRouterApiKey: nineRouterApiKey.value
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     localStorage.setItem('antigravity_reasoning_effort', reasoningEffort.value)
-  } catch {
-    // ignore storage errors
+  } catch (err) {
+    void err
   }
 }
 
@@ -67,6 +78,9 @@ export function useAiProviders() {
   })
 
   const isProviderConfigured = computed(() => {
+    if (cliProviderId.value === '9router') {
+      return Boolean(nineRouterUrl.value.trim())
+    }
     if (detectedClis.value.length === 0) return true
     return Boolean(activeCliInfo.value?.installed)
   })
@@ -77,16 +91,22 @@ export function useAiProviders() {
 
   const activeModelLabel = computed(() => {
     const m = cliModel.value.trim()
-    if (!m) return 'Default Model'
+    if (!m) return cliProviderId.value === '9router' ? 'combos' : 'Default Model'
     const found = availableModels.value.find((opt) => opt.id === m)
     return found ? found.label : m
   })
 
-  async function fetchCliModels(providerId: AiCliProviderId = cliProviderId.value): Promise<AiCliModelOption[]> {
+  async function fetchCliModels(
+    providerId: AiCliProviderId = cliProviderId.value,
+    overrideOptions?: { nineRouterUrl?: string; nineRouterApiKey?: string }
+  ): Promise<AiCliModelOption[]> {
     if (!window.api?.listAiCliModels) return []
     isLoadingModels.value = true
     try {
-      const list = await window.api.listAiCliModels(providerId)
+      const list = await window.api.listAiCliModels(providerId, {
+        nineRouterUrl: overrideOptions?.nineRouterUrl ?? nineRouterUrl.value,
+        nineRouterApiKey: overrideOptions?.nineRouterApiKey ?? nineRouterApiKey.value
+      })
       availableModels.value = list
       return list
     } catch {
@@ -97,21 +117,54 @@ export function useAiProviders() {
     }
   }
 
-  async function detectCliProviders(): Promise<AiCliProviderInfo[]> {
+  async function testNineRouterConnection(overrideOptions?: {
+    nineRouterUrl?: string
+    nineRouterApiKey?: string
+  }): Promise<{
+    ok: boolean
+    baseUrl: string
+    modelCount?: number
+    models?: AiCliModelOption[]
+    error?: string
+  }> {
+    if (!window.api?.testNineRouterConnection) {
+      return {
+        ok: false,
+        baseUrl: overrideOptions?.nineRouterUrl ?? nineRouterUrl.value,
+        error: '9Router IPC bridge is unavailable. Restart the app.'
+      }
+    }
+    const res = await window.api.testNineRouterConnection({
+      nineRouterUrl: overrideOptions?.nineRouterUrl ?? nineRouterUrl.value,
+      nineRouterApiKey: overrideOptions?.nineRouterApiKey ?? nineRouterApiKey.value
+    })
+    if (res.ok && res.models) {
+      availableModels.value = res.models
+    }
+    return res
+  }
+
+  async function detectCliProviders(overrideOptions?: {
+    nineRouterUrl?: string
+    nineRouterApiKey?: string
+  }): Promise<AiCliProviderInfo[]> {
     if (!window.api?.detectAiCliProviders) return []
     isDetectingClis.value = true
     try {
-      const list = (await window.api.detectAiCliProviders()) as AiCliProviderInfo[]
+      const list = (await window.api.detectAiCliProviders({
+        nineRouterUrl: overrideOptions?.nineRouterUrl ?? nineRouterUrl.value,
+        nineRouterApiKey: overrideOptions?.nineRouterApiKey ?? nineRouterApiKey.value
+      })) as AiCliProviderInfo[]
       detectedClis.value = list
       const current = list.find((c) => c.id === cliProviderId.value)
-      if (!current?.installed) {
+      if (!current?.installed && cliProviderId.value !== '9router') {
         const firstInstalled = list.find((c) => c.installed)
         if (firstInstalled) {
           cliProviderId.value = firstInstalled.id
           persistState()
         }
       }
-      void fetchCliModels(cliProviderId.value)
+      void fetchCliModels(cliProviderId.value, overrideOptions)
       return list
     } catch {
       return []
@@ -124,14 +177,29 @@ export function useAiProviders() {
     cliProviderId?: AiCliProviderId
     cliModel?: string
     effort?: ReasoningEffort
+    nineRouterUrl?: string
+    nineRouterApiKey?: string
   }): void {
     const providerChanged = next.cliProviderId && next.cliProviderId !== cliProviderId.value
+    const nineRouterChanged =
+      (next.nineRouterUrl !== undefined && next.nineRouterUrl !== nineRouterUrl.value) ||
+      (next.nineRouterApiKey !== undefined && next.nineRouterApiKey !== nineRouterApiKey.value)
+
     if (next.cliProviderId) cliProviderId.value = next.cliProviderId
     if (next.cliModel !== undefined) cliModel.value = next.cliModel
     if (next.effort) reasoningEffort.value = next.effort
+    if (next.nineRouterUrl !== undefined) {
+      nineRouterUrl.value = next.nineRouterUrl.trim() || DEFAULT_NINE_ROUTER_URL
+    }
+    if (next.nineRouterApiKey !== undefined) {
+      nineRouterApiKey.value = next.nineRouterApiKey.trim()
+    }
     persistState()
-    if (providerChanged) {
+    if (providerChanged || (cliProviderId.value === '9router' && nineRouterChanged)) {
       void fetchCliModels(cliProviderId.value)
+      if (nineRouterChanged) {
+        void detectCliProviders()
+      }
     }
   }
 
@@ -172,8 +240,14 @@ export function useAiProviders() {
     return window.api.runAiCliAgent({
       providerId: cliProviderId.value,
       prompt: combinedPrompt,
+      messages: [
+        { role: 'system', content: params.systemPrompt },
+        ...params.messages
+      ],
       model: cliModel.value.trim() || undefined,
-      reasoningEffort: reasoningEffort.value
+      reasoningEffort: reasoningEffort.value,
+      nineRouterUrl: nineRouterUrl.value.trim() || DEFAULT_NINE_ROUTER_URL,
+      nineRouterApiKey: nineRouterApiKey.value.trim() || undefined
     })
   }
 
@@ -181,6 +255,8 @@ export function useAiProviders() {
     cliProviderId,
     cliModel,
     reasoningEffort,
+    nineRouterUrl,
+    nineRouterApiKey,
     detectedClis,
     isDetectingClis,
     availableModels,
@@ -191,6 +267,7 @@ export function useAiProviders() {
     activeModelLabel,
     detectCliProviders,
     fetchCliModels,
+    testNineRouterConnection,
     applyConfig,
     setCliProvider,
     setCliModel,

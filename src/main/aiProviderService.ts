@@ -1,9 +1,17 @@
+import { net } from 'electron'
 import { spawn } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
 
-export type AiCliProviderId = 'claude' | 'codex' | 'agy' | 'gemini' | 'opencode' | 'cursor-agent'
+export type AiCliProviderId =
+  | 'claude'
+  | 'codex'
+  | 'agy'
+  | 'gemini'
+  | 'opencode'
+  | 'cursor-agent'
+  | '9router'
 
 export interface AiCliProviderInfo {
   id: AiCliProviderId
@@ -19,12 +27,25 @@ export interface AiCliModelOption {
   label: string
 }
 
+export interface NineRouterOptions {
+  nineRouterUrl?: string
+  nineRouterApiKey?: string
+}
+
+export const DEFAULT_NINE_ROUTER_URL = 'http://localhost:20128/v1'
+
 const CLI_PROVIDERS: ReadonlyArray<{
   id: AiCliProviderId
   name: string
   binary: string
   description: string
 }> = [
+  {
+    id: '9router',
+    name: '9Router',
+    binary: '9router',
+    description: '9Router OpenAI-compatible AI gateway (local or remote)'
+  },
   {
     id: 'claude',
     name: 'Claude Code',
@@ -63,6 +84,45 @@ const CLI_PROVIDERS: ReadonlyArray<{
   }
 ]
 
+function normalizeNineRouterBaseUrl(rawUrl?: string): string {
+  const trimmed = (rawUrl || '').trim().replace(/\/+$/, '')
+  if (!trimmed) return DEFAULT_NINE_ROUTER_URL
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`
+  if (/\/v1$/i.test(withScheme)) return withScheme
+  return `${withScheme}/v1`
+}
+
+function buildNineRouterHeaders(apiKey?: string, includeJsonContentType = false): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json'
+  }
+  if (includeJsonContentType) {
+    headers['Content-Type'] = 'application/json'
+  }
+  const key = apiKey?.trim()
+  if (key) {
+    headers['Authorization'] = `Bearer ${key}`
+  }
+  return headers
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await net.fetch(url, {
+      ...init,
+      signal: controller.signal
+    })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 function getAugmentedPath(): string {
   const home = os.homedir()
   const extraDirs = [
@@ -98,9 +158,114 @@ function resolveBinary(binary: string): string | null {
 }
 
 class AiProviderService {
-  public detectLocalCliProviders(): AiCliProviderInfo[] {
+  private async probeNineRouterEndpoint(options?: NineRouterOptions): Promise<boolean> {
+    const baseUrl = normalizeNineRouterBaseUrl(options?.nineRouterUrl)
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/models`,
+        {
+          method: 'GET',
+          headers: buildNineRouterHeaders(options?.nineRouterApiKey)
+        },
+        2000
+      )
+      return res.ok || res.status === 401 || res.status === 403
+    } catch {
+      return false
+    }
+  }
+
+  private async fetchNineRouterModels(options?: NineRouterOptions): Promise<{
+    ok: boolean
+    baseUrl: string
+    models: AiCliModelOption[]
+    error?: string
+  }> {
+    const baseUrl = normalizeNineRouterBaseUrl(options?.nineRouterUrl)
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/models`,
+        {
+          method: 'GET',
+          headers: buildNineRouterHeaders(options?.nineRouterApiKey)
+        },
+        8000
+      )
+      const json = (await res.json().catch(() => null)) as {
+        data?: Array<{ id?: string; owned_by?: string }>
+        error?: { message?: string }
+      } | null
+
+      if (!res.ok) {
+        return {
+          ok: false,
+          baseUrl,
+          models: [],
+          error: json?.error?.message || `HTTP ${res.status} ${res.statusText}`
+        }
+      }
+
+      const rawList = Array.isArray(json?.data) ? json.data : []
+      const models: AiCliModelOption[] = []
+      const seen = new Set<string>()
+      for (const item of rawList) {
+        const id = typeof item?.id === 'string' ? item.id.trim() : ''
+        if (!id || seen.has(id)) continue
+        seen.add(id)
+        const owner = typeof item?.owned_by === 'string' ? item.owned_by.trim() : ''
+        models.push({
+          id,
+          label: owner && owner !== id ? `${id} (${owner})` : id
+        })
+      }
+
+      return { ok: true, baseUrl, models }
+    } catch (err) {
+      return {
+        ok: false,
+        baseUrl,
+        models: [],
+        error: err instanceof Error ? err.message : String(err)
+      }
+    }
+  }
+
+  public async testNineRouterConnection(options?: NineRouterOptions): Promise<{
+    ok: boolean
+    baseUrl: string
+    modelCount?: number
+    models?: AiCliModelOption[]
+    error?: string
+  }> {
+    const res = await this.fetchNineRouterModels(options)
+    if (!res.ok) {
+      return {
+        ok: false,
+        baseUrl: res.baseUrl,
+        error: res.error || `Unable to reach 9Router at ${res.baseUrl}`
+      }
+    }
+    return {
+      ok: true,
+      baseUrl: res.baseUrl,
+      modelCount: res.models.length,
+      models: res.models
+    }
+  }
+
+  public async detectLocalCliProviders(options?: NineRouterOptions): Promise<AiCliProviderInfo[]> {
+    const nineRouterBaseUrl = normalizeNineRouterBaseUrl(options?.nineRouterUrl)
+    const nineRouterReachable = await this.probeNineRouterEndpoint(options)
+
     return CLI_PROVIDERS.map((p) => {
       const binaryPath = resolveBinary(p.binary)
+      if (p.id === '9router') {
+        return {
+          ...p,
+          installed: nineRouterReachable || !!binaryPath,
+          binaryPath: nineRouterReachable ? nineRouterBaseUrl : binaryPath
+        }
+      }
       return {
         ...p,
         installed: !!binaryPath,
@@ -109,8 +274,20 @@ class AiProviderService {
     })
   }
 
-  public async listCliModels(providerId: AiCliProviderId): Promise<AiCliModelOption[]> {
+  public async listCliModels(
+    providerId: AiCliProviderId,
+    options?: NineRouterOptions
+  ): Promise<AiCliModelOption[]> {
+    if (providerId === '9router') {
+      const res = await this.fetchNineRouterModels(options)
+      if (res.ok && res.models.length > 0) {
+        return res.models
+      }
+      return [{ id: 'combos', label: 'combos' }]
+    }
+
     const fallbackByProvider: Record<AiCliProviderId, AiCliModelOption[]> = {
+      '9router': [{ id: 'combos', label: 'combos' }],
       claude: [
         { id: 'sonnet', label: 'Claude Sonnet' },
         { id: 'opus', label: 'Claude Opus' },
@@ -227,12 +404,106 @@ class AiProviderService {
     })
   }
 
+  private async runNineRouterAgent(input: {
+    prompt: string
+    messages?: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>
+    model?: string
+    reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+    nineRouterUrl?: string
+    nineRouterApiKey?: string
+  }): Promise<{ ok: boolean; text?: string; error?: string }> {
+    const baseUrl = normalizeNineRouterBaseUrl(input.nineRouterUrl)
+    const model = input.model?.trim() || 'combos'
+    const chatMessages =
+      input.messages && input.messages.length > 0
+        ? input.messages
+        : [{ role: 'user' as const, content: input.prompt }]
+
+    const executeRequest = async (includeReasoning: boolean): Promise<{
+      status: number
+      ok: boolean
+      statusText: string
+      data: {
+        choices?: Array<{
+          message?: {
+            content?: string | Array<{ type?: string; text?: string }>
+          }
+        }>
+        error?: string | { message?: string }
+      } | null
+    }> => {
+      const payload: Record<string, unknown> = {
+        model,
+        messages: chatMessages,
+        stream: false
+      }
+      if (includeReasoning && input.reasoningEffort) {
+        payload.reasoning_effort = input.reasoningEffort
+      }
+      const res = await fetchWithTimeout(
+        `${baseUrl}/chat/completions`,
+        {
+          method: 'POST',
+          headers: buildNineRouterHeaders(input.nineRouterApiKey, true),
+          body: JSON.stringify(payload)
+        },
+        90000
+      )
+      const data = await res.json().catch(() => null)
+      return { status: res.status, ok: res.ok, statusText: res.statusText, data }
+    }
+
+    try {
+      let result = await executeRequest(Boolean(input.reasoningEffort))
+      if (!result.ok && result.status === 400 && input.reasoningEffort) {
+        result = await executeRequest(false)
+      }
+
+      if (!result.ok) {
+        const apiError =
+          (typeof result.data?.error === 'object' ? result.data?.error?.message : undefined) ||
+          (typeof result.data?.error === 'string' ? result.data.error : '') ||
+          `9Router returned HTTP ${result.status} ${result.statusText}`
+        return { ok: false, error: apiError }
+      }
+
+      const content = result.data?.choices?.[0]?.message?.content
+      if (typeof content === 'string' && content.trim()) {
+        return { ok: true, text: content.trim() }
+      }
+      if (Array.isArray(content)) {
+        const joined = content
+          .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+          .join('')
+          .trim()
+        if (joined) {
+          return { ok: true, text: joined }
+        }
+      }
+
+      return { ok: false, error: '9Router returned an empty response.' }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      return {
+        ok: false,
+        error: `Could not connect to 9Router at ${baseUrl} (${msg}). Ensure 9Router is running or verify the Base URL.`
+      }
+    }
+  }
+
   public async runCliAgent(input: {
     providerId: AiCliProviderId
     prompt: string
+    messages?: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>
     model?: string
     reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+    nineRouterUrl?: string
+    nineRouterApiKey?: string
   }): Promise<{ ok: boolean; text?: string; error?: string }> {
+    if (input.providerId === '9router') {
+      return this.runNineRouterAgent(input)
+    }
+
     const info = CLI_PROVIDERS.find((p) => p.id === input.providerId)
     if (!info) {
       return { ok: false, error: `Unknown CLI provider: ${input.providerId}` }

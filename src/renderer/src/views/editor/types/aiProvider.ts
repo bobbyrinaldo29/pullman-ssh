@@ -1,4 +1,13 @@
-export type AiCliProviderId = 'claude' | 'codex' | 'agy' | 'gemini' | 'opencode' | 'cursor-agent'
+export type AiCliProviderId =
+  | 'claude'
+  | 'codex'
+  | 'agy'
+  | 'gemini'
+  | 'opencode'
+  | 'cursor-agent'
+  | '9router'
+
+export const DEFAULT_NINE_ROUTER_URL = 'http://localhost:20128/v1'
 
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
@@ -30,6 +39,7 @@ export const REASONING_EFFORT_OPTIONS: ReadonlyArray<{
 ]
 
 export const AI_CLI_DISPLAY_NAMES: Record<AiCliProviderId, string> = {
+  '9router': '9Router',
   claude: 'Claude Code',
   codex: 'Codex CLI',
   agy: 'Antigravity (agy)',

@@ -975,9 +975,23 @@ app.whenReady().then(() => {
 
   ipcMain.handle('ai:google-sign-in', () => googleAuthService.signIn())
   ipcMain.handle('ai:google-refresh-token', (_, refreshToken: string) => googleAuthService.refreshToken(refreshToken))
-  ipcMain.handle('ai:detect-cli-providers', () => aiProviderService.detectLocalCliProviders())
-  ipcMain.handle('ai:list-cli-models', (_, providerId: AiCliProviderId) =>
-    aiProviderService.listCliModels(providerId)
+  ipcMain.handle(
+    'ai:detect-cli-providers',
+    (_, options?: { nineRouterUrl?: string; nineRouterApiKey?: string }) =>
+      aiProviderService.detectLocalCliProviders(options)
+  )
+  ipcMain.handle(
+    'ai:list-cli-models',
+    (
+      _,
+      providerId: AiCliProviderId,
+      options?: { nineRouterUrl?: string; nineRouterApiKey?: string }
+    ) => aiProviderService.listCliModels(providerId, options)
+  )
+  ipcMain.handle(
+    'ai:test-9router',
+    (_, options?: { nineRouterUrl?: string; nineRouterApiKey?: string }) =>
+      aiProviderService.testNineRouterConnection(options)
   )
   ipcMain.handle(
     'ai:run-cli-agent',
@@ -986,8 +1000,11 @@ app.whenReady().then(() => {
       payload: {
         providerId: AiCliProviderId
         prompt: string
+        messages?: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>
         model?: string
         reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+        nineRouterUrl?: string
+        nineRouterApiKey?: string
       }
     ) => aiProviderService.runCliAgent(payload)
   )
